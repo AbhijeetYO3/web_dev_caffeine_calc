@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caffeine cutoff calculator</title>
+<meta name="claude:search" content="A caffeine cutoff calculator in black and white. You enter your bedtime and it shows the latest time to drink coffee, tea or an energy drink. The page looks like frosted glass with soft dark hand shadows pressed behind it that follow the pointer, drift as you scroll and press the glass when you tap a button. Numbers roll and the chart morphs as you change settings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Hanken+Grotesk:wght@400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Plan: a sheet of frosted glass in fog gray. Dark hand shadows press from behind. Ink is near-black, everything else is white or gray. Single light theme by choice. */
+:root{--fog:#e6e7e9;--ink:#141518;--mute:#686b72;--line:rgba(20,21,24,.14);--warn:#a8281f;--fd:'Instrument Serif','Times New Roman',serif;--fb:'Hanken Grotesk',system-ui,sans-serif;--fm:'DM Mono',ui-monospace,monospace;--ease:cubic-bezier(.65,0,.2,1);color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:radial-gradient(120% 70% at 50% -10%,#fbfbfb,var(--fog) 62%,#d9dadd) fixed;color:var(--ink);font:16px/1.5 var(--fb);padding:0 18px 72px;overflow-x:hidden}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:6;opacity:.07;mix-blend-mode:multiply;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+main{position:relative;z-index:2;max-width:1040px;margin:0 auto}
+h1,h2,h3,p{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div id="hands" aria-hidden="true">
+<style>
+#hands{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#hands img{position:absolute;left:0;top:0;will-change:transform,filter,opacity;opacity:0;user-select:none}
+#h2{width:260px}#h3{width:520px}#h6{width:560px}#h1{width:380px}#h5{width:250px}
+#fog{position:fixed;left:0;top:0;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.95),rgba(255,255,255,.4) 55%,transparent);opacity:0;z-index:4;pointer-events:none}
+#ring{position:fixed;left:0;top:0;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:1px solid rgba(20,21,24,.45);opacity:0;z-index:4;pointer-events:none;filter:blur(1px)}
+</style>
+<img id="h6" src="img/h6.webp" alt=""><img id="h3" src="img/h3.webp" alt=""><img id="h2" src="img/h2.webp" alt=""><img id="h5" src="img/h5.webp" alt=""><img id="h1" src="img/h1.webp" alt="">
+</div>
+<div id="fog"></div><div id="ring"></div>
+
+<main>
+<style>
+.glass{position:relative;border-radius:30px;background:linear-gradient(160deg,rgba(255,255,255,.66),rgba(255,255,255,.3));-webkit-backdrop-filter:blur(10px) saturate(1.05);backdrop-filter:blur(10px) saturate(1.05);border:1px solid rgba(255,255,255,.8);box-shadow:inset 0 1px 0 #fff,0 40px 70px -40px rgba(20,21,30,.35),0 0 0 1px rgba(20,21,24,.04)}
+@keyframes in{from{opacity:0;filter:blur(18px);transform:translateY(18px)}to{opacity:1;filter:blur(0);transform:none}}
+.in{animation:in 1.3s var(--ease) both;animation-delay:var(--d,0s)}
+@keyframes rv{from{opacity:.25;filter:blur(14px);transform:translateY(46px) scale(.98)}to{opacity:1;filter:blur(0);transform:none}}
+@supports (animation-timeline:view()){.rv{animation:rv linear both;animation-timeline:view();animation-range:entry 0% entry 60%}}
+.k{font:500 .72rem/1 var(--fm);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+</style>
+
+<header class="top in">
+<style>.top{display:flex;justify-content:space-between;align-items:baseline;padding:26px 0 0}.logo{font:italic 1.5rem/1 var(--fd)}#clock{font:500 .78rem var(--fm);color:var(--mute);letter-spacing:.08em}</style>
+<span class="logo">Caffeine cutoff</span><span id="clock"></span>
+</header>
+
+<section class="hero" aria-label="Your day">
+<style>
+.hero{padding:clamp(34px,8vw,84px) 0 clamp(40px,7vw,70px)}
+.bed{display:block;width:100%;margin:14px 0 6px;font:400 clamp(4.4rem,17.5vw,11rem)/.95 var(--fd);letter-spacing:-.035em;color:var(--ink);background:transparent;border:0;padding:0;border-radius:0}
+.bed:focus{outline:0}.bed:focus-visible{outline:0;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.08em}
+input[type=time]::-webkit-calendar-picker-indicator{display:none}
+.lede{max-width:44ch;color:var(--mute);font-size:1.08rem}
+.ctl{display:flex;flex-wrap:wrap;gap:26px 44px;margin-top:34px;align-items:flex-end}
+.tf label{display:block;margin-bottom:6px}
+.wk{font:400 2.1rem/1 var(--fd);color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--ink);padding:0 0 2px;width:9.5rem;border-radius:0}
+.wk:focus{outline:0;border-bottom-width:2px}
+.tog{border:0;margin:0;padding:0;min-width:0}
+.tog legend{padding:0;margin-bottom:8px}
+.tr{position:relative;display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:3px;background:rgba(255,255,255,.4)}
+.tr label{position:relative;z-index:1;cursor:pointer}
+.tr span{display:block;padding:7px 15px;border-radius:99px;font-size:.92rem;font-weight:500;color:var(--ink);transition:color .5s var(--ease)}
+.tr input:checked+span{color:#fff}
+.tr input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.ind{position:absolute;z-index:0;top:3px;bottom:3px;left:0;width:0;border-radius:99px;background:var(--ink);transition:transform .7s var(--ease),width .7s var(--ease)}
+.cap{margin-top:22px;font:400 .78rem var(--fm);color:var(--mute);letter-spacing:.04em}
+</style>
+<p class="k in" style="--d:.15s">Bedtime</p>
+<input class="bed in" style="--d:.3s" id="bed" type="time" value="23:00" aria-label="Bedtime">
+<p class="lede in" style="--d:.5s">Set when you go to sleep. Each drink below shows the last moment you can finish it and still lie down with little caffeine left.</p>
+<div class="ctl in" style="--d:.7s">
+<div class="tf"><label class="k" for="wake">Wake up</label><input class="wk" id="wake" type="time" value="07:00"></div>
+<fieldset class="tog"><legend class="k">Clears caffeine</legend><div class="tr"><i class="ind"></i>
+<label><input class="sr" type="radio" name="clear" id="cl-fast" value="3.5"><span>Fast</span></label>
+<label><input class="sr" type="radio" name="clear" id="cl-avg" value="5" checked><span>Average</span></label>
+<label><input class="sr" type="radio" name="clear" id="cl-slow" value="7"><span>Slow</span></label></div></fieldset>
+<fieldset class="tog"><legend class="k">Sleeps</legend><div class="tr"><i class="ind"></i>
+<label><input class="sr" type="radio" name="tol" id="tol-easy" value="50"><span>Deeply</span></label>
+<label><input class="sr" type="radio" name="tol" id="tol-typ" value="25" checked><span>Typically</span></label>
+<label><input class="sr" type="radio" name="tol" id="tol-light" value="10"><span>Lightly</span></label></div></fieldset>
+</div>
+<p class="cap in" style="--d:.9s" id="cap"></p>
+</section>
+
+<section id="rows" aria-label="Cutoff by drink">
+<style>
+.rhd{display:flex;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.rows{display:grid;gap:14px}
+.row{padding:22px 26px 20px;transition:transform .5s var(--ease)}
+.rh{display:flex;align-items:baseline;gap:16px;cursor:pointer;flex-wrap:wrap}
+.ix{font:500 .72rem var(--fm);color:var(--mute)}
+.nm{font:400 clamp(1.8rem,4.4vw,2.7rem)/1 var(--fd)}
+.tm{margin-left:auto;font:400 clamp(2.9rem,9vw,5.6rem)/1.02 var(--fd);letter-spacing:-.03em;white-space:nowrap}
+.tm .c{display:inline-grid;overflow:hidden;padding-bottom:.08em}
+.tm .c i{grid-area:1/1;font-style:normal}
+.meta{display:flex;justify-content:space-between;gap:6px 20px;flex-wrap:wrap;margin-top:6px;font-size:.9rem;color:var(--mute)}
+.st{font:500 .75rem var(--fm);letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.line{position:relative;height:1px;background:var(--line);margin:16px 0 4px}
+.seg{position:absolute;left:0;top:-1px;height:3px;border-radius:3px;background:var(--ink);width:0;transition:width .9s var(--ease)}
+.seg::after{content:"";position:absolute;right:-5px;top:-3px;width:9px;height:9px;border-radius:50%;background:var(--ink)}
+.nt{position:absolute;top:-6px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;transition:left .9s var(--ease),opacity .4s;opacity:0}
+.more{display:grid;grid-template-rows:0fr;transition:grid-template-rows .8s var(--ease)}
+.more>.in2{overflow:hidden;min-height:0;opacity:0;filter:blur(8px);transform:translateY(-10px);transition:opacity .6s var(--ease) .1s,filter .7s var(--ease),transform .8s var(--ease)}
+.row:has(.f:checked) .more{grid-template-rows:1fr}
+.row:has(.f:checked) .more>.in2{opacity:1;filter:blur(0);transform:none}
+.row:has(.f:checked){transform:translateY(-2px)}
+.pad{padding-top:18px;display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center}
+.chips{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.chips label{cursor:pointer}
+.chips span{display:block;border:1px solid var(--line);border-radius:99px;padding:7px 15px;font-size:.9rem;font-weight:500;background:rgba(255,255,255,.4);transition:background .5s var(--ease),color .5s var(--ease),border-color .5s}
+.chips small{color:var(--mute);font-weight:400;margin-left:4px;transition:color .5s}
+.chips label:hover span{border-color:var(--ink)}
+.chips input:checked+span{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chips input:checked+span small{color:#c9cbd1}
+.chips input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.qty{display:flex;align-items:center;gap:6px;margin-left:auto}
+.qty button{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.55);color:var(--ink);font:400 1.3rem/1 var(--fb);cursor:pointer;transition:background .4s,color .4s,transform .3s var(--ease)}
+.qty button:hover{background:var(--ink);color:#fff}.qty button:active{transform:scale(.88)}
+.qty input{width:34px;text-align:center;font:400 1.6rem/1 var(--fd);color:var(--ink);background:transparent;border:0;padding:0;-moz-appearance:textfield}
+.qty input::-webkit-outer-spin-button,.qty input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.mg{width:100%;font:400 .78rem var(--fm);color:var(--mute)}
+</style>
+<div class="rhd rv"><span class="k">Last call</span><span class="k" id="range"></span></div>
+<div class="rows" id="rowlist"></div>
+</section>
+
+<section id="chart-sec" class="glass rv" aria-label="Caffeine in your body">
+<style>
+#chart-sec{margin-top:clamp(34px,6vw,64px);padding:clamp(22px,4vw,38px)}
+#chart-sec h2{font:400 clamp(1.9rem,5vw,3rem)/1.05 var(--fd);margin:10px 0 18px;text-wrap:balance}
+#chart-sec h2 em{font-style:italic}
+.sl{display:grid;gap:8px;margin-bottom:6px}
+.sl label{font-size:.95rem}
+.sl label strong{font:400 1.5rem var(--fd);margin-left:4px}
+.sl-row{display:flex;gap:14px;align-items:center}
+.sl input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:28px}
+.sl button{font:500 .75rem var(--fm);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);background:rgba(255,255,255,.55);color:var(--ink);border-radius:99px;padding:8px 14px;cursor:pointer;transition:background .4s,color .4s,transform .3s var(--ease)}
+.sl button:hover{background:var(--ink);color:#fff}.sl button:active{transform:scale(.94)}
+#chart{width:100%}
+#chart svg{display:block;width:100%;height:auto;overflow:visible}
+.ax{stroke:var(--line);stroke-width:1}
+.tx{fill:var(--mute);font:11px var(--fm)}
+.tx.b{fill:var(--ink);font-weight:500}
+.thr{stroke:var(--ink);stroke-opacity:.5;stroke-width:1;stroke-dasharray:3 5}
+.cv{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.dot{fill:var(--ink);stroke:#fff;stroke-width:2}
+#readout{font-size:1.05rem;margin-top:8px}
+#readout strong{font:400 1.9rem var(--fd);margin:0 3px}
+</style>
+<p class="k">If you drink it later</p>
+<h2 id="chtitle"></h2>
+<div class="sl"><label for="drink-at">Drink it at<strong id="drink-lbl"></strong></label>
+<div class="sl-row"><input id="drink-at" type="range" min="0" max="960" step="5" value="0"><button type="button" id="reset">Back to cutoff</button></div></div>
+<div id="chart"></div>
+<p id="readout" aria-live="polite"></p>
+</section>
+
+<section id="notes" class="rv">
+<style>#notes{margin-top:44px;color:var(--mute);font-size:.84rem;max-width:68ch;display:grid;gap:8px}</style>
+<p class="k" style="margin-bottom:4px">How this works</p>
+<p>Caffeine halves in your body about every 5 hours (3 to 7 depending on the person). For each drink the page finds how long before bed you must finish it so the amount left is at or below your target. Times are rounded down to 5 minutes.</p>
+<p>Amounts are typical values and vary by brand, brew and size, so check the label. The model counts the whole dose from the moment you drink it, which is slightly cautious. Pregnancy, birth control pills, liver conditions and some medicines slow clearance, so choose Slow. This is an estimate, not medical advice.</p>
+</section>
+</main>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var CATS=[
+ {id:'coffee',name:'Coffee',v:[{id:'drip',l:'Drip',s:'8 oz',mg:95},{id:'espresso',l:'Espresso',s:'1 shot',mg:63},{id:'cold',l:'Cold brew',s:'12 oz',mg:155}]},
+ {id:'tea',name:'Tea',v:[{id:'black',l:'Black',s:'8 oz',mg:47},{id:'green',l:'Green',s:'8 oz',mg:28},{id:'matcha',l:'Matcha',s:'1 tsp',mg:70}]},
+ {id:'energy',name:'Energy drink',v:[{id:'rb',l:'Red Bull',s:'250 ml',mg:80},{id:'mon',l:'Monster',s:'500 ml',mg:160},{id:'cel',l:'Celsius',s:'12 oz',mg:200}]}
+];
+var store={get:function(k){try{return localStorage.getItem('cc.'+k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem('cc.'+k,v)}catch(e){}}};
+
+/* ---------- math ---------- */
+function parse(t){var p=(t||'').split(':');return p.length<2?null:(+p[0])*60+(+p[1])}
+function fmt(m){m=((Math.round(m)%1440)+1440)%1440;var h=Math.floor(m/60),mi=m%60;return (h%12||12)+':'+(mi<10?'0':'')+mi+' '+(h<12?'AM':'PM')}
+function dur(m){m=Math.round(m);var h=Math.floor(m/60),r=m%60;return h?(h+' h'+(r?' '+r+' min':'')):(r+' min')}
+function cutoff(mg,half,thr,bedOff){
+  if(mg<=thr)return {kind:'any',hrs:0,off:bedOff};
+  var hrs=half*Math.log(mg/thr)/Math.LN2;
+  var off=Math.floor((bedOff-hrs*60)/5)*5;
+  return {kind:off<0?'none':'ok',hrs:hrs,off:off};
+}
+function level(mg,half,h){return mg*Math.pow(0.5,h/half)}
+
+/* ---------- rolling numbers ---------- */
+function roll(el,s){
+  var o=el.dataset.v||'';if(o===s)return;el.dataset.v=s;el.setAttribute('aria-label',s);el.setAttribute('role','img');
+  var ch=[].slice.call(s);
+  if(reduce||o.length!==s.length||!el.firstChild){el.innerHTML=ch.map(function(c){return '<b class="c" aria-hidden="true" style="font-weight:inherit"><i>'+(c===' '?'&nbsp;':c)+'</i></b>'}).join('');return}
+  ch.forEach(function(c,i){
+    if(c===o[i])return;var cell=el.children[i];
+    while(cell.children.length>1)cell.removeChild(cell.firstElementChild);
+    var oi=cell.firstElementChild,ni=document.createElement('i');ni.textContent=c===' '?'\u00a0':c;cell.appendChild(ni);
+    var opt={duration:650,easing:'cubic-bezier(.65,0,.2,1)',fill:'forwards'};
+    oi.animate([{transform:'translateY(0)',opacity:1,filter:'blur(0)'},{transform:'translateY(-80%)',opacity:0,filter:'blur(6px)'}],opt);
+    ni.animate([{transform:'translateY(80%)',opacity:0,filter:'blur(6px)'},{transform:'translateY(0)',opacity:1,filter:'blur(0)'}],opt).onfinish=function(){if(oi.parentNode===cell&&cell.children.length>1)cell.removeChild(oi)};
+  });
+}
+
+/* ---------- static UI ---------- */
+var html='';
+CATS.forEach(function(c,i){
+  var chips=c.v.map(function(v,j){return '<label><input class="sr" type="radio" name="v-'+c.id+'" id="v-'+c.id+'-'+v.id+'" value="'+v.id+'"'+(j===0?' checked':'')+'><span>'+v.l+'<small>'+v.s+' · '+v.mg+' mg</small></span></label>'}).join('');
+  html+='<article class="row glass rv"><input class="sr f" type="radio" name="focus" id="f-'+c.id+'" value="'+c.id+'"'+(i===0?' checked':'')+'>'+
+   '<label class="rh" for="f-'+c.id+'"><span class="ix">0'+(i+1)+'</span><span class="nm">'+c.name+'</span><span class="tm" id="big-'+c.id+'"></span></label>'+
+   '<div class="meta"><span class="st" id="st-'+c.id+'"></span><span id="sub-'+c.id+'"></span></div>'+
+   '<div class="line"><i class="seg" id="fill-'+c.id+'"></i><i class="nt" id="nt-'+c.id+'"></i></div>'+
+   '<div class="more"><div class="in2"><div class="pad"><fieldset class="chips"><legend class="sr">'+c.name+' type</legend>'+chips+'</fieldset>'+
+   '<div class="qty"><button type="button" data-q="'+c.id+'" data-d="-1" aria-label="Fewer servings of '+c.name+'">&minus;</button><input id="q-'+c.id+'" type="number" min="1" max="6" value="1" inputmode="numeric" aria-label="'+c.name+' servings"><button type="button" data-q="'+c.id+'" data-d="1" aria-label="More servings of '+c.name+'">+</button></div>'+
+   '<p class="mg" id="mg-'+c.id+'"></p></div></div></div></article>';
+});
+$('rowlist').innerHTML=html;
+
+['bed','wake'].forEach(function(k){var v=store.get(k);if(v)$(k).value=v});
+['clear','tol'].forEach(function(n){var v=store.get(n);if(v){var r=document.querySelector('input[name="'+n+'"][value="'+v+'"]');if(r)r.checked=true}});
+
+/* ---------- state ---------- */
+var touched=false,chart={cur:null,raf:0};
+function checked(n){return document.querySelector('input[name="'+n+'"]:checked')}
+function getState(){
+  var wake=parse($('wake').value);if(wake===null)wake=420;
+  var bed=parse($('bed').value);if(bed===null)bed=1380;
+  var bedOff=(((bed-wake)%1440)+1440)%1440||1440;
+  var now=new Date(),nowOff=((((now.getHours()*60+now.getMinutes())-wake)%1440)+1440)%1440;
+  return {wake:wake,bedOff:bedOff,half:+checked('clear').value,thr:+checked('tol').value,nowOff:nowOff};
+}
+function catCalc(c,S){
+  var v=c.v.filter(function(x){return x.id===checked('v-'+c.id).value})[0];
+  var q=Math.max(1,Math.min(6,parseInt($('q-'+c.id).value,10)||1));
+  var mg=v.mg*q,r=cutoff(mg,S.half,S.thr,S.bedOff);
+  r.mg=mg;r.v=v;r.q=q;
+  r.maxQ=Math.floor(S.thr*Math.pow(2,S.bedOff/60/S.half)/v.mg);
+  return r;
+}
+function moveInd(){
+  [].forEach.call(document.querySelectorAll('.tr'),function(tr){
+    var l=tr.querySelector('input:checked').parentNode,ind=tr.querySelector('.ind');
+    ind.style.width=l.offsetWidth+'px';ind.style.transform='translateX('+l.offsetLeft+'px)';
+  });
+}
+
+/* ---------- render ---------- */
+function render(instant){
+  var S=getState(),inDay=S.nowOff<=S.bedOff,R={};
+  $('cap').textContent='Half-life '+S.half+' h · target '+S.thr+' mg left at bedtime';
+  $('range').textContent=fmt(S.wake)+'  →  '+fmt(S.wake+S.bedOff);
+  CATS.forEach(function(c){
+    var r=catCalc(c,S);R[c.id]=r;var txt,pct,st,sub;
+    if(r.kind==='ok'){
+      txt=fmt(S.wake+r.off);pct=r.off/S.bedOff*100;
+      sub='Finish it '+dur(S.bedOff-r.off)+' before bed.';
+      if(!inDay)st='Outside your day';else{var d=r.off-S.nowOff;st=d>0?'● '+dur(d)+' left':'○ Passed '+dur(-d)+' ago'}
+    }else if(r.kind==='any'){
+      txt='Anytime';pct=100;sub='That little caffeine is under your target.';st=inDay?'● Fine right now':'Outside your day';
+    }else{
+      txt='Skip';pct=0;st='× Not today';
+      sub=r.maxQ>=1?'Too much for this bedtime. Up to '+r.maxQ+' serving'+(r.maxQ>1?'s':'')+' would fit.':'Too much for this bedtime. Try a smaller drink.';
+    }
+    roll($('big-'+c.id),txt);
+    $('st-'+c.id).textContent=st;$('sub-'+c.id).textContent=sub;
+    $('fill-'+c.id).style.width=pct+'%';
+    var nt=$('nt-'+c.id);nt.style.opacity=inDay?1:0;nt.style.left=(S.nowOff/S.bedOff*100)+'%';
+    $('mg-'+c.id).textContent=r.mg+' mg in total · about '+Math.round(level(r.mg,S.half,S.bedOff/60-(r.kind==='ok'?r.off/60:0)))+' mg left at bedtime if you drink at the cutoff';
+  });
+  var fid=checked('focus').value,fr=R[fid],fc=CATS.filter(function(c){return c.id===fid})[0];
+  var sl=$('drink-at');sl.max=S.bedOff;
+  if(!touched)sl.value=fr.kind==='ok'?fr.off:(fr.kind==='any'?S.bedOff:0);
+  var t0=Math.min(+sl.value,S.bedOff);
+  $('drink-lbl').textContent=fmt(S.wake+t0);
+  $('chtitle').innerHTML='What is left of your <em>'+fc.name.toLowerCase()+'</em> at bedtime';
+  var left=level(fr.mg,S.half,(S.bedOff-t0)/60),over=left-S.thr;
+  $('readout').innerHTML='About<strong>'+Math.round(left)+' mg</strong>left when you lie down. '+
+   (over<=0.5?'That is within your '+S.thr+' mg target.':'<span style="color:var(--warn)">'+Math.round(over)+' mg over your '+S.thr+' mg target.</span>');
+  chartTo({mg:fr.mg,t0:t0,bedOff:S.bedOff,thr:S.thr,half:S.half,wake:S.wake},instant);
+  moveInd();
+}
+
+/* ---------- chart with morphing ---------- */
+function chartTo(tgt,instant){
+  cancelAnimationFrame(chart.raf);
+  if(!chart.cur||reduce||instant){chart.cur=tgt;drawChart(tgt);return}
+  var from=chart.cur,start=performance.now();
+  (function step(t){
+    var k=Math.min(1,(t-start)/700),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2,c={};
+    for(var key in tgt)c[key]=(key==='wake')?tgt[key]:from[key]+(tgt[key]-from[key])*e;
+    chart.cur=c;drawChart(c);if(k<1)chart.raf=requestAnimationFrame(step);
+  })(start);
+}
+function drawChart(c){
+  var box=$('chart'),W=Math.max(280,box.clientWidth||600),H=250,L=40,Rr=16,T=26,B=28,pw=W-L-Rr,ph=H-T-B;
+  var X=function(o){return L+o/c.bedOff*pw},ymax=Math.max(c.mg*1.1,c.thr*1.6),Y=function(v){return T+ph-v/ymax*ph};
+  var pts=[],n=Math.max(2,Math.round((c.bedOff-c.t0)/5));
+  for(var i=0;i<=n;i++){var o=c.t0+(c.bedOff-c.t0)*i/n;pts.push([X(o),Y(level(c.mg,c.half,(o-c.t0)/60))])}
+  var d=pts.map(function(p,i){return (i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)}).join(' ');
+  var area=d+' L'+X(c.bedOff).toFixed(1)+' '+Y(0)+' L'+X(c.t0).toFixed(1)+' '+Y(0)+' Z';
+  var endV=level(c.mg,c.half,(c.bedOff-c.t0)/60);
+  var s='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Caffeine falling from '+Math.round(c.mg)+' mg to '+Math.round(endV)+' mg at bedtime">';
+  s+='<defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141518" stop-opacity=".28"/><stop offset="1" stop-color="#141518" stop-opacity="0"/></linearGradient></defs>';
+  s+='<line class="ax" x1="'+L+'" x2="'+(W-Rr)+'" y1="'+Y(0)+'" y2="'+Y(0)+'"/>';
+  s+='<text class="tx" x="'+(L-8)+'" y="'+(Y(0)+4)+'" text-anchor="end">0</text><text class="tx" x="'+(L-8)+'" y="'+(Y(c.mg)+4)+'" text-anchor="end">'+Math.round(c.mg)+'</text>';
+  s+='<line class="thr" x1="'+L+'" x2="'+(W-Rr)+'" y1="'+Y(c.thr)+'" y2="'+Y(c.thr)+'"/>';
+  s+='<text class="tx" x="'+(L+4)+'" y="'+(Y(c.thr)-7)+'">target '+Math.round(c.thr)+' mg</text>';
+  s+='<path d="'+area+'" fill="url(#ag)"/><path class="cv" d="'+d+'"/>';
+  s+='<circle class="dot" cx="'+X(c.t0)+'" cy="'+Y(c.mg)+'" r="5"/><circle class="dot" cx="'+X(c.bedOff)+'" cy="'+Y(endV)+'" r="5"/>';
+  s+='<text class="tx b" x="'+Math.min(X(c.t0)+9,W-70)+'" y="'+(Y(c.mg)-10)+'">'+Math.round(c.mg)+' mg</text>';
+  s+='<text class="tx b" x="'+(W-Rr)+'" y="'+(Y(endV)+(endV>c.thr*1.25?-11:22))+'" text-anchor="end">'+Math.round(endV)+' mg</text>';
+  s+='<text class="tx" x="'+L+'" y="'+(H-6)+'">'+fmt(c.wake)+'</text><text class="tx" x="'+(W-Rr)+'" y="'+(H-6)+'" text-anchor="end">'+fmt(c.wake+c.bedOff)+'</text>';
+  box.innerHTML=s+'</svg>';
+}
+
+/* ---------- events ---------- */
+function onChange(e){
+  var id=e.target.id;
+  if(!id&&!e.target.name)return;
+  touched=(id==='drink-at');
+  if(id==='bed'||id==='wake')store.set(id,e.target.value);
+  if(e.target.name==='clear'||e.target.name==='tol')store.set(e.target.name,e.target.value);
+  render(id==='drink-at');
+}
+document.addEventListener('input',onChange);document.addEventListener('change',onChange);
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('button[data-q]');
+  if(b){var i=$('q-'+b.dataset.q);i.value=Math.max(1,Math.min(6,(parseInt(i.value,10)||1)+(+b.dataset.d)));i.dispatchEvent(new Event('input',{bubbles:true}))}
+});
+$('reset').addEventListener('click',function(){touched=false;render()});
+addEventListener('resize',function(){render(true)});
+function tick(){var n=new Date();$('clock').textContent=n.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
+tick();setInterval(function(){tick();render(true)},20000);
+render(true);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(moveInd);
+})();
+
+/* ---------- hands behind the glass ---------- */
+(function(){
+var $=function(i){return document.getElementById(i)};
+var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var vw=innerWidth,vh=innerHeight,mouse={x:vw*.66,y:vh*.42},pos={x:mouse.x,y:mouse.y},speed=0,pressed=0,sp=0,born=performance.now();
+var P=$('h1'),PW=380,PH=353,TIP={x:81,y:95};   /* pointer hand: fingertips sit on the cursor */
+var S=[ /* hands that move with the page scroll */
+ {el:$('h2'),w:260,h:476,fx:.1,fy:.62,tx:.05,ty:-.95,r0:-8,rt:16,peak:.1,op:.82},
+ {el:$('h3'),w:520,h:317,fx:.93,fy:.18,tx:-.06,ty:.7,r0:6,rt:-12,peak:.5,op:.78},
+ {el:$('h6'),w:560,h:387,fx:.06,fy:.95,tx:.08,ty:-.85,r0:-4,rt:10,peak:.92,op:.8}
+];
+function prog(){var m=document.documentElement.scrollHeight-innerHeight;return m>0?Math.min(1,Math.max(0,scrollY/m)):0}
+function bell(x,w){var k=Math.max(0,1-Math.abs(x)/w);return k*k*(3-2*k)}
+function frame(t){
+  var intro=reduce?1:Math.min(1,(t-born)/2200),ie=1-Math.pow(1-intro,3),f=reduce?0:Math.sin(t/1800);
+  var dx=mouse.x-pos.x,dy=mouse.y-pos.y,k=reduce?1:.09;
+  pos.x+=dx*k;pos.y+=dy*k;
+  speed+=(Math.min(1,Math.hypot(dx,dy)/90)-speed)*.12;
+  pressed+=(pressedTarget-pressed)*.2;
+  var tilt=Math.max(-24,Math.min(24,dx*.2)),blur=(.8+speed*5.5)*(1-pressed*.8)+(1-ie)*16;
+  P.style.transform='translate3d('+(pos.x-TIP.x)+'px,'+(pos.y-TIP.y+f*4)+'px,0) rotate('+tilt+'deg) scale('+(1+pressed*.07)+')';
+  P.style.transformOrigin=TIP.x+'px '+TIP.y+'px';
+  P.style.filter='blur('+blur.toFixed(2)+'px)';
+  P.style.opacity=(.88+pressed*.12)*ie;
+  sp+=(prog()-sp)*(reduce?1:.06);
+  var mx=(mouse.x/vw-.5),my=(mouse.y/vh-.5);
+  S.forEach(function(h,i){
+    var near=bell(sp-h.peak,.55),cx=vw*(h.fx+h.tx*sp)-mx*(14+i*8),cy=vh*(h.fy+h.ty*sp)+f*(6+i*3)-my*(10+i*6);
+    h.el.style.transform='translate3d('+(cx-h.w/2).toFixed(1)+'px,'+(cy-h.h/2).toFixed(1)+'px,0) rotate('+(h.r0+h.rt*sp).toFixed(2)+'deg) scale('+(.92+.12*near).toFixed(3)+')';
+    h.el.style.filter='blur('+((2+9*(1-near))+(1-ie)*14).toFixed(1)+'px)';
+    h.el.style.opacity=(h.op*(.25+.75*near)*ie).toFixed(3);
+  });
+  if(!reduce)requestAnimationFrame(frame);
+}
+var pressedTarget=0;
+addEventListener('pointermove',function(e){mouse.x=e.clientX;mouse.y=e.clientY;if(reduce)frame(0)},{passive:true});
+addEventListener('pointerdown',function(e){pressedTarget=1;mouse.x=e.clientX;mouse.y=e.clientY});
+addEventListener('pointerup',function(){pressedTarget=0});
+addEventListener('pointercancel',function(){pressedTarget=0});
+addEventListener('scroll',function(){if(reduce)frame(0)},{passive:true});
+addEventListener('resize',function(){vw=innerWidth;vh=innerHeight;if(reduce)frame(0)});
+requestAnimationFrame(frame);
+
+/* a hand presses the glass behind whatever you tap */
+var H5=$('h5'),fog=$('fog'),ring=$('ring'),PT={x:144,y:38},PWd=250,PHt=281;
+document.addEventListener('pointerdown',function(e){
+  if(reduce||!e.target.closest)return;
+  var b=e.target.closest('button,.chips label,.tr label,.rh');
+  if(!b)return;
+  var r=b.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  if(b.classList.contains('rh')){cx=e.clientX;cy=e.clientY}
+  var side=cx<vw/2?-1:1,tr=function(dx,dy,rot,sc){return 'translate3d('+(cx-PT.x+dx)+'px,'+(cy-PT.y+dy)+'px,0) rotate('+rot+'deg) scale('+sc+')'};
+  H5.style.transformOrigin=PT.x+'px '+PT.y+'px';
+  H5.getAnimations().forEach(function(a){a.cancel()});
+  H5.animate([
+    {transform:tr(side*-60,340,side*-14,.8),filter:'blur(18px)',opacity:0},
+    {transform:tr(0,6,side*3,1.05),filter:'blur(.6px)',opacity:.92,offset:.4},
+    {transform:tr(0,14,side*2,1.02),filter:'blur(.9px)',opacity:.9,offset:.58},
+    {transform:tr(side*-30,300,side*-8,.85),filter:'blur(20px)',opacity:0}
+  ],{duration:1100,easing:'cubic-bezier(.4,0,.2,1)'});
+  [fog,ring].forEach(function(el){el.style.left=cx+'px';el.style.top=cy+'px';el.getAnimations().forEach(function(a){a.cancel()})});
+  fog.animate([{opacity:0,transform:'scale(.4)'},{opacity:.85,transform:'scale(1)',offset:.3},{opacity:0,transform:'scale(1.5)'}],{duration:1500,delay:340,easing:'ease-out',fill:'both'});
+  ring.animate([{opacity:.6,transform:'scale(.2)'},{opacity:0,transform:'scale(3.2)'}],{duration:1100,delay:380,easing:'cubic-bezier(.1,.7,.3,1)',fill:'both'});
+  var g=b.closest('.glass');
+  if(g)g.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate(0,3px) scale(.995)'},{transform:'translate(0,-1px) scale(1.001)'},{transform:'translate(0,0) scale(1)'}],{duration:520,delay:380,easing:'ease-out'});
+});
+})();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
